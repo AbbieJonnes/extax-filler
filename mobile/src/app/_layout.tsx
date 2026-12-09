@@ -1,18 +1,27 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
-
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Tabs screenOptions={{ 
+      tabBarActiveTintColor: '#C8102E',
+      tabBarInactiveTintColor: '#888',
+      headerShown: false 
+    }}>
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Returns',
+          tabBarIcon: ({ color }) => <Ionicons name="list" size={24} color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
+        name="create"
+        options={{
+          title: 'New Return',
+          tabBarIcon: ({ color }) => <Ionicons name="add-circle" size={24} color={color as string} />,
+        }}
+      />
+    </Tabs>
   );
 }
