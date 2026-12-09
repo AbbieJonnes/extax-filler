@@ -51,7 +51,7 @@ export default function App() {
     if (!breakdown) return;
     setLoading(true);
     try {
-      const response = await fetch('http://10.0.2.2:3000/api/returns', {
+      const response = await fetch('http://192.168.100.9:3000/api/returns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
