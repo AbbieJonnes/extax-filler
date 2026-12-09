@@ -4,14 +4,12 @@ import {
   TouchableOpacity, ActivityIndicator, Alert, SafeAreaView 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 
 export default function ReturnsList() {
-  const router = useRouter();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('All'); // 'All', 'Draft', 'Submitted'
+  const [filter, setFilter] = useState('All'); 
 
   const fetchReturns = async () => {
     setLoading(true);
@@ -30,7 +28,6 @@ export default function ReturnsList() {
     }
   };
 
-  // Re-fetch whenever search or filter changes
   useEffect(() => {
     fetchReturns();
   }, [search, filter]);
@@ -55,7 +52,6 @@ export default function ReturnsList() {
         <Text style={styles.title}>My Returns</Text>
       </View>
 
-      {/* Search Bar */}
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={20} color="#888" style={styles.searchIcon} />
         <TextInput 
@@ -66,7 +62,6 @@ export default function ReturnsList() {
         />
       </View>
 
-      {/* Filter Buttons */}
       <View style={styles.filterRow}>
         {['All', 'Draft', 'Submitted'].map((f) => (
           <TouchableOpacity 
@@ -79,7 +74,6 @@ export default function ReturnsList() {
         ))}
       </View>
 
-      {/* List */}
       {loading ? (
         <ActivityIndicator size="large" color="#C8102E" style={{ marginTop: 50 }} />
       ) : returns.length === 0 ? (
