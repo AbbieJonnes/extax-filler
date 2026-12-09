@@ -1,98 +1,201 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { useState } from 'react';
+import { 
+  StyleSheet, Text, View, TextInput, TouchableOpacity, 
+  ScrollView, ActivityIndicator, Alert, SafeAreaView 
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function App() {
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  
+  // Form State
+  const [fullName, setFullName] = useState('');
+  const [kraPin, setKraPin] = useState('');
+  const [month, setMonth] = useState('');
+  const [grossSalary, setGrossSalary] = useState('');
+  
+  // Calculation Result State (Added <any> to fix TypeScript error)
+  const [breakdown, setBreakdown] = useState<any>(null);
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
+  // KRA PIN Validation: One letter A or P, 9 digits, one capital letter.
+  const validateKraPin = (pin: string) => {
+    const regex = /^[AP]\d{9}[A-Z]$/;
+    return regex.test(pin);
+  };
+
+  const handleCalculate = async () => {
+    if (!grossSalary || isNaN(Number(grossSalary))) {
+      Alert.alert("Error", "Please enter a valid gross salary.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      // IMPORTANT: If using Android Emulator, keep 10.0.2.2. 
+      // If using a physical phone, change to your computer's Wi-Fi IP address (e.g., 192.168.1.5)
+      const response = await fetch('http://10.0.2.2:3000/api/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grossSalary: Number(grossSalary) })
+      });
+      
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to calculate");
+      
+      setBreakdown(data);
+      setStep(3); // Move to summary screen
+    } catch (error) {
+      Alert.alert("API Error", "Could not connect to the server. Is it running?");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- RENDER STEP 1: Taxpayer Details ---
+  if (step === 1) {
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.header}>
+            <Ionicons name="document-text-outline" size={40} color="#C8102E" />
+            <Text style={styles.title}>Taxpayer Details</Text>
+          </View>
+          
+          <Text style={styles.label}>Full Name</Text>
+          <TextInput 
+            style={styles.input} 
+            placeholder="e.g. John Doe" 
+            value={fullName} 
+            onChangeText={setFullName} 
+          />
+
+          <Text style={styles.label}>KRA PIN</Text>
+          <TextInput 
+            style={[styles.input, kraPin.length > 0 && !validateKraPin(kraPin) && styles.inputError]} 
+            placeholder="e.g. A123456789B" 
+            value={kraPin} 
+            onChangeText={setKraPin}
+            autoCapitalize="characters"
+          />
+          {kraPin.length > 0 && !validateKraPin(kraPin) && (
+            <Text style={styles.errorText}>Invalid format. Must be A/P, 9 digits, Capital letter.</Text>
+          )}
+
+          <Text style={styles.label}>Month</Text>
+          <TextInput 
+            style={styles.input} 
+            placeholder="e.g. January 2024" 
+            value={month} 
+            onChangeText={setMonth} 
+          />
+
+          <TouchableOpacity 
+            style={[styles.button, (!fullName || !validateKraPin(kraPin) || !month) && styles.buttonDisabled]} 
+            onPress={() => setStep(2)}
+            disabled={!fullName || !validateKraPin(kraPin) || !month}
+          >
+            <Text style={styles.buttonText}>Next: Salary</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+  // --- RENDER STEP 2: Gross Salary ---
+  if (step === 2) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.header}>
+            <Ionicons name="cash-outline" size={40} color="#C8102E" />
+            <Text style={styles.title}>Monthly Gross Salary</Text>
+          </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+          <Text style={styles.label}>Gross Salary (KES)</Text>
+          <TextInput 
+            style={styles.input} 
+            placeholder="e.g. 85000" 
+            keyboardType="numeric"
+            value={grossSalary} 
+            onChangeText={setGrossSalary} 
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
 
-        {Platform.OS === 'web' && <WebBadge />}
+          <TouchableOpacity style={styles.button} onPress={handleCalculate}>
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Calculate PAYE</Text>}
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.outlineButton} onPress={() => setStep(1)}>
+            <Text style={styles.outlineButtonText}>Back</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </SafeAreaView>
-    </ThemedView>
-  );
+    );
+  }
+
+  // --- RENDER STEP 3: Summary ---
+  if (step === 3 && breakdown) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.header}>
+            <Ionicons name="receipt-outline" size={40} color="#C8102E" />
+            <Text style={styles.title}>PAYE Breakdown</Text>
+          </View>
+
+          <View style={styles.card}>
+            <Row label="Gross Salary" value={breakdown.gross} />
+            <Row label="NSSF" value={breakdown.nssf} />
+            <Row label="SHIF" value={breakdown.shif} />
+            <Row label="Housing Levy" value={breakdown.housingLevy} />
+            <View style={styles.divider} />
+            <Row label="Taxable Pay" value={breakdown.taxablePay} />
+            <Row label="Tax Before Relief" value={breakdown.taxBeforeRelief} />
+            <View style={styles.divider} />
+            <Row label="PAYE Due" value={breakdown.paye} isBold={true} />
+          </View>
+
+          <TouchableOpacity style={styles.button} onPress={() => Alert.alert("Success", "Return Saved!")}>
+            <Text style={styles.buttonText}>Save / Submit Return</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={styles.outlineButton} onPress={() => setStep(2)}>
+            <Text style={styles.outlineButtonText}>Edit Salary</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return null;
 }
+
+// Helper component for the summary rows
+const Row = ({ label, value, isBold }: { label: string, value: number, isBold?: boolean }) => (
+  <View style={styles.row}>
+    <Text style={[styles.rowLabel, isBold && styles.boldText]}>{label}</Text>
+    <Text style={[styles.rowValue, isBold && styles.boldText]}>KES {value.toFixed(2)}</Text>
+  </View>
+);
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  container: { flex: 1, backgroundColor: '#FAFAFA' },
+  scroll: { padding: 20, flexGrow: 1, justifyContent: 'center' },
+  header: { alignItems: 'center', marginBottom: 30 },
+  title: { fontSize: 24, fontWeight: 'bold', marginTop: 10, color: '#111' },
+  label: { fontSize: 16, marginBottom: 5, color: '#333', fontWeight: '600' },
+  input: { backgroundColor: '#fff', padding: 15, borderRadius: 8, borderWidth: 1, borderColor: '#ddd', marginBottom: 15, fontSize: 16 },
+  inputError: { borderColor: '#C8102E' },
+  errorText: { color: '#C8102E', fontSize: 12, marginBottom: 10, fontWeight: '500' },
+  button: { backgroundColor: '#C8102E', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 10 },
+  buttonDisabled: { backgroundColor: '#E0A0A8' },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  outlineButton: { padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 10, borderWidth: 1, borderColor: '#C8102E' },
+  outlineButtonText: { color: '#C8102E', fontSize: 16, fontWeight: 'bold' },
+  card: { backgroundColor: '#fff', padding: 20, borderRadius: 10, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, borderTopWidth: 4, borderTopColor: '#D4AF37' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 5 },
+  rowLabel: { fontSize: 16, color: '#555' },
+  rowValue: { fontSize: 16, color: '#333' },
+  divider: { height: 1, backgroundColor: '#eee', marginVertical: 10 },
+  boldText: { fontWeight: 'bold', color: '#111', fontSize: 18 }
 });
