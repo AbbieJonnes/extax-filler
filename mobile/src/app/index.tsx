@@ -14,7 +14,7 @@ export default function ReturnsList() {
   const fetchReturns = async () => {
     setLoading(true);
     try {
-      let url = 'http://10.0.2.2:3000/api/returns?';
+      let url = 'http://192.168.100.9:3000/api/returns?';
       if (filter !== 'All') url += `status=${filter}&`;
       if (search) url += `search=${search}`;
 
