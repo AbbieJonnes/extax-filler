@@ -4,6 +4,7 @@ import {
   ScrollView, ActivityIndicator, Alert, SafeAreaView 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { API_URL } from '../api';
 
 export default function App() {
   const [step, setStep] = useState(1);
@@ -29,7 +30,7 @@ export default function App() {
 
     setLoading(true);
     try {
-      const response = await fetch('http://192.168.100.9:3000/api/calculate', {
+      const response = await fetch(`${API_URL}/api/calculate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ grossSalary: Number(grossSalary) })
@@ -51,7 +52,7 @@ export default function App() {
     if (!breakdown) return;
     setLoading(true);
     try {
-      const response = await fetch('http://192.168.100.9:3000/api/returns', {
+      const response = await fetch(`${API_URL}/api/returns`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
