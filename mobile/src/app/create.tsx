@@ -1,25 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
   ScrollView, ActivityIndicator, Alert, SafeAreaView, Modal 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../api';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 export default function App() {
   const router = useRouter();
+  // Check if we are editing an existing draft (passed via URL)
+  const params = useLocalSearchParams(); 
+  const isEditing = !!params.id;
+
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   
-  const [fullName, setFullName] = useState('');
-  const [kraPin, setKraPin] = useState('');
-  const [month, setMonth] = useState('');
-  const [grossSalary, setGrossSalary] = useState('');
+  const [fullName, setFullName] = useState(params.fullName as string || '');
+  const [kraPin, setKraPin] = useState(params.kraPin as string || '');
+  const [month, setMonth] = useState(params.month as string || '');
+  const [grossSalary, setGrossSalary] = useState(params.grossSalary as string || '');
   
   const [breakdown, setBreakdown] = useState<any>(null);
-
-  // Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [modalMessage, setModalMessage] = useState('');
 
@@ -28,10 +30,19 @@ export default function App() {
     return regex.test(pin);
   };
 
-  const handleCalculate = async () => {
+  // If editing, and they have a salary, auto-calculate the breakdown on load
+  useEffect(() => {
+    if (isEditing && grossSalary) {
+      handleCalculate(true);
+    }
+  }, []);
+
+  const handleCalculate = async (silent = false) => {
     if (!grossSalary || isNaN(Number(grossSalary))) {
-      if (typeof window !== 'undefined') window.alert("Please enter a valid gross salary.");
-      else Alert.alert("Error", "Please enter a valid gross salary.");
+      if (!silent) {
+        if (typeof window !== 'undefined') window.alert("Please enter a valid gross salary.");
+        else Alert.alert("Error", "Please enter a valid gross salary.");
+      }
       return;
     }
 
@@ -47,23 +58,25 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || "Failed to calculate");
       
       setBreakdown(data);
-      setStep(3); 
+      if (!silent) setStep(3); 
     } catch (error) {
-      Alert.alert("API Error", "Could not connect to the server. Is it running?");
+      if (!silent) Alert.alert("API Error", "Could not connect to the server.");
     } finally {
       setLoading(false);
     }
   };
 
   const saveReturn = async (status: 'Draft' | 'Submitted') => {
-    // If we are on Step 1 or 2, we might not have a breakdown yet.
-    // We'll use the existing salary, or 0 if they haven't entered one.
     const salaryToSave = grossSalary ? Number(grossSalary) : 0;
-
     setLoading(true);
+    
     try {
-      const response = await fetch(`${API_URL}/api/returns`, {
-        method: 'POST',
+      // If editing, we use PUT. If new, we use POST.
+      const method = isEditing ? 'PUT' : 'POST';
+      const url = isEditing ? `${API_URL}/api/returns/${params.id}` : `${API_URL}/api/returns`;
+
+      const response = await fetch(url, {
+        method: method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
@@ -77,7 +90,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       
-      setModalMessage(status === 'Submitted' ? 'Return Submitted Successfully!' : 'Draft Saved Successfully!');
+      setModalMessage(status === 'Submitted' ? 'Return Submitted Successfully!' : (isEditing ? 'Draft Updated Successfully!' : 'Draft Saved Successfully!'));
       setModalVisible(true);
       
     } catch (error: any) {
@@ -90,11 +103,14 @@ export default function App() {
 
   const handleCloseModal = (action: 'new' | 'list') => {
     setModalVisible(false);
+    // Reset states
     setStep(1); 
     setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
 
     if (action === 'list') {
-      router.push('/'); 
+      router.replace('/'); // Use replace so back button doesn't go back to a saved form
+    } else if (action === 'new' && isEditing) {
+      router.replace('/create'); // Clear the URL params to start fresh
     }
   };
 
@@ -105,16 +121,11 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.header}>
             <Ionicons name="document-text-outline" size={40} color="#C8102E" />
-            <Text style={styles.title}>Taxpayer Details</Text>
+            <Text style={styles.title}>{isEditing ? 'Edit Details' : 'Taxpayer Details'}</Text>
           </View>
           
           <Text style={styles.label}>Full Name</Text>
-          <TextInput 
-            style={styles.input} 
-            placeholder="e.g. John Doe" 
-            value={fullName} 
-            onChangeText={setFullName} 
-          />
+          <TextInput style={styles.input} placeholder="e.g. John Doe" value={fullName} onChangeText={setFullName} />
 
           <Text style={styles.label}>KRA PIN</Text>
           <TextInput 
@@ -129,12 +140,7 @@ export default function App() {
           )}
 
           <Text style={styles.label}>Month</Text>
-          <TextInput 
-            style={styles.input} 
-            placeholder="e.g. January 2024" 
-            value={month} 
-            onChangeText={setMonth} 
-          />
+          <TextInput style={styles.input} placeholder="e.g. January 2024" value={month} onChangeText={setMonth} />
 
           <TouchableOpacity 
             style={[styles.button, (!fullName || !validateKraPin(kraPin) || !month) && styles.buttonDisabled]} 
@@ -149,7 +155,7 @@ export default function App() {
             onPress={() => saveReturn('Draft')}
             disabled={!fullName || !validateKraPin(kraPin) || !month || loading}
           >
-            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>{isEditing ? 'Update Draft' : 'Save as Draft'}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -167,15 +173,9 @@ export default function App() {
           </View>
 
           <Text style={styles.label}>Gross Salary (KES)</Text>
-          <TextInput 
-            style={styles.input} 
-            placeholder="e.g. 85000" 
-            keyboardType="numeric"
-            value={grossSalary} 
-            onChangeText={setGrossSalary} 
-          />
+          <TextInput style={styles.input} placeholder="e.g. 85000" keyboardType="numeric" value={grossSalary} onChangeText={setGrossSalary} />
 
-          <TouchableOpacity style={styles.button} onPress={handleCalculate}>
+          <TouchableOpacity style={styles.button} onPress={() => handleCalculate(false)}>
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Calculate PAYE</Text>}
           </TouchableOpacity>
 
@@ -184,7 +184,7 @@ export default function App() {
             onPress={() => saveReturn('Draft')}
             disabled={!grossSalary || loading}
           >
-            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>{isEditing ? 'Update Draft' : 'Save as Draft'}</Text>}
           </TouchableOpacity>
           
           <TouchableOpacity style={styles.textButton} onPress={() => setStep(1)}>
@@ -219,7 +219,7 @@ export default function App() {
 
           <View style={styles.actionRow}>
             <TouchableOpacity style={[styles.button, { flex: 1, marginRight: 10, backgroundColor: '#888' }]} onPress={() => saveReturn('Draft')}>
-              <Text style={styles.buttonText}>Save Draft</Text>
+              <Text style={styles.buttonText}>{isEditing ? 'Update Draft' : 'Save Draft'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.button, { flex: 1 }]} onPress={() => saveReturn('Submitted')}>
               <Text style={styles.buttonText}>Submit Return</Text>
@@ -230,19 +230,12 @@ export default function App() {
             <Text style={styles.textButtonText}>Edit Salary</Text>
           </TouchableOpacity>
 
-          {/* CUSTOM SUCCESS MODAL */}
-          <Modal
-            animationType="fade"
-            transparent={true}
-            visible={modalVisible}
-            onRequestClose={() => setModalVisible(false)}
-          >
+          <Modal animationType="fade" transparent={true} visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
             <View style={styles.modalOverlay}>
               <View style={styles.modalView}>
                 <Ionicons name="checkmark-circle" size={60} color="#28a745" />
                 <Text style={styles.modalTitle}>Success</Text>
                 <Text style={styles.modalText}>{modalMessage}</Text>
-                
                 <View style={styles.modalButtonRow}>
                   <TouchableOpacity style={[styles.modalButton, styles.modalButtonSecondary]} onPress={() => handleCloseModal('new')}>
                     <Text style={styles.modalButtonTextSecondary}>New Return</Text>
@@ -254,12 +247,10 @@ export default function App() {
               </View>
             </View>
           </Modal>
-
         </ScrollView>
       </SafeAreaView>
     );
   }
-
   return null;
 }
 
@@ -294,8 +285,6 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: '#eee', marginVertical: 10 },
   boldText: { fontWeight: 'bold', color: '#111', fontSize: 18 },
   actionRow: { flexDirection: 'row', marginTop: 10 },
-  
-  // Modal Styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   modalView: { width: '80%', backgroundColor: '#fff', borderRadius: 15, padding: 25, alignItems: 'center', elevation: 5, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4 },
   modalTitle: { fontSize: 22, fontWeight: 'bold', color: '#111', marginTop: 15, marginBottom: 10 },
