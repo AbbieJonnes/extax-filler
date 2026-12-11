@@ -24,7 +24,11 @@ export default function App() {
 
   const handleCalculate = async () => {
     if (!grossSalary || isNaN(Number(grossSalary))) {
-      Alert.alert("Error", "Please enter a valid gross salary.");
+      if (typeof window !== 'undefined') {
+        window.alert("Error: Please enter a valid gross salary.");
+      } else {
+        Alert.alert("Error", "Please enter a valid gross salary.");
+      }
       return;
     }
 
@@ -67,12 +71,21 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       
-      Alert.alert("Success", `Return saved as ${status}!`);
+      if (typeof window !== 'undefined') {
+        window.alert(`Success! Return saved as ${status}.`);
+      } else {
+        Alert.alert("Success", `Return saved as ${status}!`);
+      }
       setStep(1); 
       setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
-    } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to save return.");
-    } finally {
+    }   catch (error: any) {
+      if (typeof window !== 'undefined') {
+        window.alert(`Error: ${error.message || "Failed to save return."}`);
+      } else {
+        Alert.alert("Error", error.message || "Failed to save return.");
+      }
+    }
+     finally {
       setLoading(false);
     }
   };
