@@ -30,7 +30,8 @@ export default function App() {
 
   const handleCalculate = async () => {
     if (!grossSalary || isNaN(Number(grossSalary))) {
-      Alert.alert("Error", "Please enter a valid gross salary.");
+      if (typeof window !== 'undefined') window.alert("Please enter a valid gross salary.");
+      else Alert.alert("Error", "Please enter a valid gross salary.");
       return;
     }
 
@@ -55,7 +56,10 @@ export default function App() {
   };
 
   const saveReturn = async (status: 'Draft' | 'Submitted') => {
-    if (!breakdown) return;
+    // If we are on Step 1 or 2, we might not have a breakdown yet.
+    // We'll use the existing salary, or 0 if they haven't entered one.
+    const salaryToSave = grossSalary ? Number(grossSalary) : 0;
+
     setLoading(true);
     try {
       const response = await fetch(`${API_URL}/api/returns`, {
@@ -65,7 +69,7 @@ export default function App() {
           fullName,
           kraPin,
           month,
-          grossSalary: Number(grossSalary),
+          grossSalary: salaryToSave,
           status: status
         })
       });
@@ -73,12 +77,12 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       
-      // Show custom modal instead of alert
       setModalMessage(status === 'Submitted' ? 'Return Submitted Successfully!' : 'Draft Saved Successfully!');
       setModalVisible(true);
       
     } catch (error: any) {
-      Alert.alert("Error", error.message || "Failed to save return.");
+      if (typeof window !== 'undefined') window.alert(`Error: ${error.message}`);
+      else Alert.alert("Error", error.message || "Failed to save return.");
     } finally {
       setLoading(false);
     }
@@ -86,16 +90,15 @@ export default function App() {
 
   const handleCloseModal = (action: 'new' | 'list') => {
     setModalVisible(false);
-    
-    // Reset form for a new return
     setStep(1); 
     setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
 
     if (action === 'list') {
-      router.push('/'); // Navigate to Returns List tab
+      router.push('/'); 
     }
   };
 
+  // --- STEP 1 ---
   if (step === 1) {
     return (
       <SafeAreaView style={styles.container}>
@@ -140,11 +143,20 @@ export default function App() {
           >
             <Text style={styles.buttonText}>Next: Salary</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.outlineButton, (!fullName || !validateKraPin(kraPin) || !month) && styles.outlineButtonDisabled]} 
+            onPress={() => saveReturn('Draft')}
+            disabled={!fullName || !validateKraPin(kraPin) || !month || loading}
+          >
+            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+          </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
+  // --- STEP 2 ---
   if (step === 2) {
     return (
       <SafeAreaView style={styles.container}>
@@ -166,15 +178,24 @@ export default function App() {
           <TouchableOpacity style={styles.button} onPress={handleCalculate}>
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Calculate PAYE</Text>}
           </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.outlineButton, (!grossSalary) && styles.outlineButtonDisabled]} 
+            onPress={() => saveReturn('Draft')}
+            disabled={!grossSalary || loading}
+          >
+            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+          </TouchableOpacity>
           
-          <TouchableOpacity style={styles.outlineButton} onPress={() => setStep(1)}>
-            <Text style={styles.outlineButtonText}>Back</Text>
+          <TouchableOpacity style={styles.textButton} onPress={() => setStep(1)}>
+            <Text style={styles.textButtonText}>Back to Details</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     );
   }
 
+  // --- STEP 3 ---
   if (step === 3 && breakdown) {
     return (
       <SafeAreaView style={styles.container}>
@@ -205,8 +226,8 @@ export default function App() {
             </TouchableOpacity>
           </View>
           
-          <TouchableOpacity style={styles.outlineButton} onPress={() => setStep(2)}>
-            <Text style={styles.outlineButtonText}>Edit Salary</Text>
+          <TouchableOpacity style={styles.textButton} onPress={() => setStep(2)}>
+            <Text style={styles.textButtonText}>Edit Salary</Text>
           </TouchableOpacity>
 
           {/* CUSTOM SUCCESS MODAL */}
@@ -262,7 +283,10 @@ const styles = StyleSheet.create({
   buttonDisabled: { backgroundColor: '#E0A0A8' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
   outlineButton: { padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 10, borderWidth: 1, borderColor: '#C8102E' },
+  outlineButtonDisabled: { borderColor: '#E0A0A8' },
   outlineButtonText: { color: '#C8102E', fontSize: 16, fontWeight: 'bold' },
+  textButton: { padding: 15, alignItems: 'center', marginTop: 5 },
+  textButtonText: { color: '#888', fontSize: 14, fontWeight: '600' },
   card: { backgroundColor: '#fff', padding: 20, borderRadius: 10, marginBottom: 20, elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, borderTopWidth: 4, borderTopColor: '#D4AF37' },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 5 },
   rowLabel: { fontSize: 16, color: '#555' },
