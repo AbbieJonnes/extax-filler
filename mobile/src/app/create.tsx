@@ -9,7 +9,6 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 
 export default function App() {
   const router = useRouter();
-  // Check if we are editing an existing draft (passed via URL)
   const params = useLocalSearchParams(); 
   const isEditing = !!params.id;
 
@@ -30,7 +29,7 @@ export default function App() {
     return regex.test(pin);
   };
 
-  // If editing, and they have a salary, auto-calculate the breakdown on load
+  // Auto-calculate if editing a draft with a salary
   useEffect(() => {
     if (isEditing && grossSalary) {
       handleCalculate(true);
@@ -60,7 +59,10 @@ export default function App() {
       setBreakdown(data);
       if (!silent) setStep(3); 
     } catch (error) {
-      if (!silent) Alert.alert("API Error", "Could not connect to the server.");
+      if (!silent) {
+        if (typeof window !== 'undefined') window.alert("Could not connect to server.");
+        else Alert.alert("API Error", "Could not connect to the server.");
+      }
     } finally {
       setLoading(false);
     }
@@ -71,7 +73,6 @@ export default function App() {
     setLoading(true);
     
     try {
-      // If editing, we use PUT. If new, we use POST.
       const method = isEditing ? 'PUT' : 'POST';
       const url = isEditing ? `${API_URL}/api/returns/${params.id}` : `${API_URL}/api/returns`;
 
@@ -83,7 +84,7 @@ export default function App() {
           kraPin,
           month,
           grossSalary: salaryToSave,
-          status: status
+          status: status // If they submit, it changes to 'Submitted'
         })
       });
       
@@ -103,14 +104,14 @@ export default function App() {
 
   const handleCloseModal = (action: 'new' | 'list') => {
     setModalVisible(false);
-    // Reset states
     setStep(1); 
     setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
 
     if (action === 'list') {
-      router.replace('/'); // Use replace so back button doesn't go back to a saved form
+      // Force a refresh of the list by replacing the route
+      router.replace('/'); 
     } else if (action === 'new' && isEditing) {
-      router.replace('/create'); // Clear the URL params to start fresh
+      router.replace('/create'); 
     }
   };
 
@@ -150,13 +151,16 @@ export default function App() {
             <Text style={styles.buttonText}>Next: Salary</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.outlineButton, (!fullName || !validateKraPin(kraPin) || !month) && styles.outlineButtonDisabled]} 
-            onPress={() => saveReturn('Draft')}
-            disabled={!fullName || !validateKraPin(kraPin) || !month || loading}
-          >
-            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>{isEditing ? 'Update Draft' : 'Save as Draft'}</Text>}
-          </TouchableOpacity>
+          {/* Only show Save Draft on Step 1 if it's a NEW return */}
+          {!isEditing && (
+            <TouchableOpacity 
+              style={[styles.outlineButton, (!fullName || !validateKraPin(kraPin) || !month) && styles.outlineButtonDisabled]} 
+              onPress={() => saveReturn('Draft')}
+              disabled={!fullName || !validateKraPin(kraPin) || !month || loading}
+            >
+              {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -179,13 +183,16 @@ export default function App() {
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Calculate PAYE</Text>}
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={[styles.outlineButton, (!grossSalary) && styles.outlineButtonDisabled]} 
-            onPress={() => saveReturn('Draft')}
-            disabled={!grossSalary || loading}
-          >
-            {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>{isEditing ? 'Update Draft' : 'Save as Draft'}</Text>}
-          </TouchableOpacity>
+          {/* Only show Save Draft on Step 2 if it's a NEW return */}
+          {!isEditing && (
+            <TouchableOpacity 
+              style={[styles.outlineButton, (!grossSalary) && styles.outlineButtonDisabled]} 
+              onPress={() => saveReturn('Draft')}
+              disabled={!grossSalary || loading}
+            >
+              {loading ? <ActivityIndicator color="#C8102E" /> : <Text style={styles.outlineButtonText}>Save as Draft</Text>}
+            </TouchableOpacity>
+          )}
           
           <TouchableOpacity style={styles.textButton} onPress={() => setStep(1)}>
             <Text style={styles.textButtonText}>Back to Details</Text>
@@ -222,7 +229,7 @@ export default function App() {
               <Text style={styles.buttonText}>{isEditing ? 'Update Draft' : 'Save Draft'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.button, { flex: 1 }]} onPress={() => saveReturn('Submitted')}>
-              <Text style={styles.buttonText}>Submit Return</Text>
+              <Text style={styles.buttonText}>{isEditing ? 'Update & Submit' : 'Submit Return'}</Text>
             </TouchableOpacity>
           </View>
           
