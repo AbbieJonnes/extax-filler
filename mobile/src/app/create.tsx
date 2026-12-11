@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  ScrollView, ActivityIndicator, Alert, SafeAreaView 
+  ScrollView, ActivityIndicator, Alert, SafeAreaView, Modal 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../api';
+import { useRouter } from 'expo-router';
 
 export default function App() {
+  const router = useRouter();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   
@@ -17,6 +19,10 @@ export default function App() {
   
   const [breakdown, setBreakdown] = useState<any>(null);
 
+  // Modal State
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalMessage, setModalMessage] = useState('');
+
   const validateKraPin = (pin: string) => {
     const regex = /^[AP]\d{9}[A-Z]$/;
     return regex.test(pin);
@@ -24,11 +30,7 @@ export default function App() {
 
   const handleCalculate = async () => {
     if (!grossSalary || isNaN(Number(grossSalary))) {
-      if (typeof window !== 'undefined') {
-        window.alert("Error: Please enter a valid gross salary.");
-      } else {
-        Alert.alert("Error", "Please enter a valid gross salary.");
-      }
+      Alert.alert("Error", "Please enter a valid gross salary.");
       return;
     }
 
@@ -71,22 +73,26 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       
-      if (typeof window !== 'undefined') {
-        window.alert(`Success! Return saved as ${status}.`);
-      } else {
-        Alert.alert("Success", `Return saved as ${status}!`);
-      }
-      setStep(1); 
-      setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
-    }   catch (error: any) {
-      if (typeof window !== 'undefined') {
-        window.alert(`Error: ${error.message || "Failed to save return."}`);
-      } else {
-        Alert.alert("Error", error.message || "Failed to save return.");
-      }
-    }
-     finally {
+      // Show custom modal instead of alert
+      setModalMessage(status === 'Submitted' ? 'Return Submitted Successfully!' : 'Draft Saved Successfully!');
+      setModalVisible(true);
+      
+    } catch (error: any) {
+      Alert.alert("Error", error.message || "Failed to save return.");
+    } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCloseModal = (action: 'new' | 'list') => {
+    setModalVisible(false);
+    
+    // Reset form for a new return
+    setStep(1); 
+    setFullName(''); setKraPin(''); setMonth(''); setGrossSalary(''); setBreakdown(null);
+
+    if (action === 'list') {
+      router.push('/'); // Navigate to Returns List tab
     }
   };
 
@@ -202,6 +208,32 @@ export default function App() {
           <TouchableOpacity style={styles.outlineButton} onPress={() => setStep(2)}>
             <Text style={styles.outlineButtonText}>Edit Salary</Text>
           </TouchableOpacity>
+
+          {/* CUSTOM SUCCESS MODAL */}
+          <Modal
+            animationType="fade"
+            transparent={true}
+            visible={modalVisible}
+            onRequestClose={() => setModalVisible(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalView}>
+                <Ionicons name="checkmark-circle" size={60} color="#28a745" />
+                <Text style={styles.modalTitle}>Success</Text>
+                <Text style={styles.modalText}>{modalMessage}</Text>
+                
+                <View style={styles.modalButtonRow}>
+                  <TouchableOpacity style={[styles.modalButton, styles.modalButtonSecondary]} onPress={() => handleCloseModal('new')}>
+                    <Text style={styles.modalButtonTextSecondary}>New Return</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.modalButton, styles.modalButtonPrimary]} onPress={() => handleCloseModal('list')}>
+                    <Text style={styles.modalButtonTextPrimary}>View List</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
+
         </ScrollView>
       </SafeAreaView>
     );
@@ -237,5 +269,17 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 16, color: '#333' },
   divider: { height: 1, backgroundColor: '#eee', marginVertical: 10 },
   boldText: { fontWeight: 'bold', color: '#111', fontSize: 18 },
-  actionRow: { flexDirection: 'row', marginTop: 10 }
+  actionRow: { flexDirection: 'row', marginTop: 10 },
+  
+  // Modal Styles
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
+  modalView: { width: '80%', backgroundColor: '#fff', borderRadius: 15, padding: 25, alignItems: 'center', elevation: 5, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 4 },
+  modalTitle: { fontSize: 22, fontWeight: 'bold', color: '#111', marginTop: 15, marginBottom: 10 },
+  modalText: { fontSize: 16, color: '#555', textAlign: 'center', marginBottom: 25 },
+  modalButtonRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%' },
+  modalButton: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', marginHorizontal: 5 },
+  modalButtonPrimary: { backgroundColor: '#C8102E' },
+  modalButtonSecondary: { backgroundColor: '#eee' },
+  modalButtonTextPrimary: { color: '#fff', fontWeight: 'bold' },
+  modalButtonTextSecondary: { color: '#333', fontWeight: 'bold' }
 });
