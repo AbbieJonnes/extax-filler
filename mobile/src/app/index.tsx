@@ -5,8 +5,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../api';
+import { useRouter } from 'expo-router';
 
 export default function ReturnsList() {
+  const router = useRouter();
   const [returns, setReturns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -33,19 +35,51 @@ export default function ReturnsList() {
     fetchReturns();
   }, [search, filter]);
 
-  const renderItem = ({ item }: { item: any }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.name}>{item.fullName}</Text>
-        <View style={[styles.badge, item.status === 'Submitted' ? styles.badgeSubmitted : styles.badgeDraft]}>
-          <Text style={styles.badgeText}>{item.status}</Text>
+  const renderItem = ({ item }: { item: any }) => {
+    const isDraft = item.status === 'Draft';
+
+    const handlePress = () => {
+      if (!isDraft) return; // Do nothing if Submitted
+      
+      // Navigate to create screen and pass the item data as URL parameters
+      router.push({
+        pathname: '/create',
+        params: { 
+          id: item.id.toString(), 
+          fullName: item.fullName, 
+          kraPin: item.kraPin, 
+          month: item.month, 
+          grossSalary: item.grossSalary.toString() 
+        }
+      });
+    };
+
+    return (
+      <TouchableOpacity 
+        style={[styles.card, !isDraft && { opacity: 0.7 }]} 
+        onPress={handlePress}
+        disabled={!isDraft} 
+        activeOpacity={0.8}
+      >
+        <View style={styles.cardHeader}>
+          <Text style={styles.name}>{item.fullName}</Text>
+          <View style={[styles.badge, item.status === 'Submitted' ? styles.badgeSubmitted : styles.badgeDraft]}>
+            <Text style={styles.badgeText}>{item.status}</Text>
+          </View>
         </View>
-      </View>
-      <Text style={styles.detail}>Month: {item.month}</Text>
-      <Text style={styles.detail}>PIN: {item.kraPin}</Text>
-      <Text style={styles.paye}>PAYE: KES {item.paye.toFixed(2)}</Text>
-    </View>
-  );
+        <Text style={styles.detail}>Month: {item.month}</Text>
+        <Text style={styles.detail}>PIN: {item.kraPin}</Text>
+        <Text style={styles.paye}>PAYE: KES {item.paye.toFixed(2)}</Text>
+        
+        {isDraft && (
+          <View style={styles.editHint}>
+            <Ionicons name="pencil" size={14} color="#C8102E" />
+            <Text style={styles.editHintText}>Tap to edit draft</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -115,6 +149,8 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: 'bold', color: '#333' },
   detail: { color: '#555', marginBottom: 4 },
   paye: { fontSize: 16, fontWeight: 'bold', color: '#C8102E', marginTop: 10 },
+  editHint: { flexDirection: 'row', alignItems: 'center', marginTop: 12, borderTopWidth: 1, borderTopColor: '#f0f0f0', paddingTop: 10 },
+  editHintText: { color: '#C8102E', fontSize: 12, marginLeft: 5, fontWeight: 'bold' },
   emptyState: { alignItems: 'center', marginTop: 50 },
   emptyText: { color: '#888', fontSize: 16, marginTop: 10 }
 });
